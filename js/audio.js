@@ -1,4 +1,4 @@
-// おと(その場で つくる)と こえ(きかいの こえ)
+// おと(その場で つくる)と こえ(先に作っておいた しぜんな こえ)
 export const prefs = { sound: true, voice: true };
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -74,9 +74,153 @@ export const sfx = {
 };
 
 // ---- こえ ----
+// 先に作っておいた しぜんな こえ(voice/*.bin)を ながす。ない ときだけ、タブレットの きかいの こえで よむ。
+export const VOICES = [
+  { id: 'a', name: 'おねえさん', sub: 'ふつうの声' },
+  { id: 'b', name: 'おねえさん', sub: 'かわいい声' },
+  { id: 'c', name: 'おじさん', sub: 'ほがらかな声' },
+];
+// しらべる ための メモ(この がめんの 中だけ。そとには おくらない)
+export const note = (...a) => { const l = (window.__kz = window.__kz || []); l.push([new Date().toISOString().slice(11, 19), ...a]); if (l.length > 300) l.shift(); };
+
+// こえの ふくろ: [4バイト=みだしの長さ][みだし JSON][MP3 を つなげた もの]
+async function openPack(buf) {
+  const n = new DataView(buf).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const dec = new O(1, 1, 44100), clips = new Map();
+  await Promise.all(Object.entries(head.clips).map(async ([k, [at, len]]) => {
+    try { clips.set(k, await dec.decodeAudioData(buf.slice(4 + n + at, 4 + n + at + len))); } catch (e) { note('voice decode', k); }
+  }));
+  return { head, clips };
+}
+const getBin = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); });
+
+let pack = null, packId = '', packP = null;
+export function loadVoice(id) {
+  if (!VOICES.some((v) => v.id === id)) id = VOICES[0].id;
+  if (id === packId && packP) return packP;
+  packId = id;
+  const p = getBin(`voice/${id}.bin`).then(openPack)
+    .then((o) => { if (packId === id) pack = o.clips; })
+    .catch((e) => { note('voice', id, String(e)); if (packId === id) packP = null; });
+  packP = p;
+  return p;
+}
+
+// ---- なまえを よぶ こえ(かぎが ないと ひらけない ふくろ。かぎは この タブレットの中だけに ほぞん) ----
+const NAME_KEY = 'kazuasobi.nk';
+let names = null;
+const plain = (s) => String(s || '').normalize('NFKC').replace(/[\s・]/g, '').replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+function readName(name) { // かんじ → ひらがな(ふくろの中の ひょうを つかう)
+  let s = plain(name);
+  if (names) for (const [from, to] of Object.entries(names.head.alias || {})) if (s.startsWith(from)) { s = to + s.slice(from.length); break; }
+  return s;
+}
+// アドレスの うしろの #n=かぎ を うけとる(うけとったら アドレスから けす)
+export function takeNameKey() {
+  const m = /[#&]n=([\w-]{22})(?:&|$)/.exec(location.hash);
+  if (!m) return false;
+  try { localStorage.setItem(NAME_KEY, m[1]); } catch (e) { /* ほぞん できない ときは こんかいだけ */ }
+  history.replaceState(null, '', location.pathname + location.search);
+  return m[1];
+}
+export async function loadNames(now) {
+  let k = now;
+  if (!k) { try { k = localStorage.getItem(NAME_KEY); } catch (e) { /* なし */ } }
+  if (!k || !(window.crypto && crypto.subtle)) return false;
+  try {
+    const raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '=='), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const buf = await getBin('voice/n.bin');
+    names = await openPack(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)));
+    return true;
+  } catch (e) { note('names', String(e)); return false; }
+}
+export const hasNames = () => !!names;
+// 声で なんと 呼ぶか(呼びかたは、かぎつきの ふくろの中で きめてある)。呼べない なまえは ''
+export function callName(name) {
+  const n = readName(name);
+  if (!names || !n || !names.clips.has(`${packId}|${n}|すごい！`)) return '';
+  return (names.head.as || {})[n] || n;
+}
+
+// ---- はなす ----
+let talk = null, turn = 0;
+function voiceOut() { // こえの ための でぐち(「音を 出す」が オフでも、こえは 出せる)
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    try { ctx = new C(); } catch (e) { return null; }
+  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}
+function stopTalk() {
+  const t = talk; talk = null;
+  if (!t) return;
+  try {
+    const at = ctx.currentTime;
+    t.out.gain.cancelScheduledValues(at); t.out.gain.setValueAtTime(1, at); t.out.gain.linearRampToValueAtTime(0, at + 0.03);
+    for (const s of t.srcs) s.stop(at + 0.04);
+  } catch (e) { /* なにもしない */ }
+  t.fin();
+}
+// ことば1つ → 音(なまえつきは「なまえの ふくろ」から。なければ なまえなしの ことば)
+function clipOf(part) {
+  if (typeof part === 'string') return pack.get(part);
+  const c = names && part.name && names.clips.get(`${packId}|${readName(part.name)}|${part.text}`);
+  return c || pack.get(part.text);
+}
+const words = (parts) => parts.filter((x) => typeof x !== 'number').map((x) => (typeof x === 'string' ? x : x.text)).join(' ');
+
+function playClips(parts) {
+  const c = voiceOut(); if (!c || !pack) return null;
+  const list = [];
+  for (const x of parts) {
+    if (typeof x === 'number') { list.push(x); continue; }
+    const b = clipOf(x);
+    if (!b) { note('voice missing', typeof x === 'string' ? x : x.text); return null; }
+    list.push(b);
+  }
+  note('say', words(parts), parts.some((x) => x.name && names && names.clips.has(`${packId}|${readName(x.name)}|${x.text}`)) ? 'なまえつき' : '');
+  return new Promise((res) => {
+    let done = false;
+    const me = { srcs: [], out: c.createGain(), fin: () => { if (!done) { done = true; res(); } } };
+    me.out.connect(c.destination);
+    let at = c.currentTime + 0.01;
+    for (const b of list) {
+      if (typeof b === 'number') { at += b; continue; }
+      const s = c.createBufferSource(); s.buffer = b; s.connect(me.out); s.start(at);
+      me.srcs.push(s); at += b.duration;
+    }
+    talk = me;
+    const last = me.srcs[me.srcs.length - 1];
+    const end = () => { if (talk === me) talk = null; me.fin(); };
+    if (last) last.onended = end; else end();
+    setTimeout(end, (at - c.currentTime) * 1000 + 600); // 音が とまっている きかいでも つぎへ すすむ
+  });
+}
+
+// はなす。おわったら つぎへ すすめる(こえが でない きかいでも とまらない)
+// say('ことば', …)。すうじを まぜると、その びょうすう だけ まつ。{ name, text } は なまえつき
+export async function say(...parts) {
+  const mine = ++turn, text = words(parts);
+  stopTalk();
+  if (!prefs.voice || !text) return wait(Math.min(1600, 250 + text.length * 70));
+  if (!pack && packP) { // まだ よみこみちゅう → すこし まつ(まにあわない ときは だまって すすむ)
+    await Promise.race([packP, wait(2500)]);
+    if (mine !== turn) return undefined;
+    if (!pack && packP) return wait(Math.min(1600, 250 + text.length * 70));
+  }
+  const p = playClips(parts);
+  if (p) return p;
+  return machine(text);
+}
+
+// タブレットの きかいの こえ(こえの ふくろが よめない ときだけ)
 let voice = null;
 const synth = () => ('speechSynthesis' in window ? window.speechSynthesis : null);
-
 function pickVoice() {
   const s = synth(); if (!s) return;
   const vs = s.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang));
@@ -86,18 +230,17 @@ if (synth()) {
   pickVoice();
   try { synth().addEventListener('voiceschanged', pickVoice); } catch (e) { /* ふるい きかい */ }
 }
-
-// はなす。おわったら つぎへ すすめる(こえが でない きかいでも とまらない)
-export function say(text, { rate = 0.95, pitch = 1.15 } = {}) {
+function machine(text) {
   const s = synth();
-  if (!prefs.voice || !s || !text) return wait(Math.min(1600, 250 + text.length * 70));
+  if (!s) return wait(Math.min(1600, 250 + text.length * 70));
+  note('machine voice', text);
   return new Promise((res) => {
     let done = false;
     const fin = () => { if (!done) { done = true; res(); } };
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ja-JP'; if (voice) u.voice = voice;
-      u.rate = rate; u.pitch = pitch; u.volume = 1;
+      u.rate = 1; u.pitch = 1; u.volume = 1;
       u.onend = fin; u.onerror = fin;
       if (s.speaking || s.pending) s.cancel();
       s.speak(u);
@@ -106,11 +249,14 @@ export function say(text, { rate = 0.95, pitch = 1.15 } = {}) {
   });
 }
 
-export function hush() { const s = synth(); if (s) { try { s.cancel(); } catch (e) { /* なにもしない */ } } }
+export function hush() {
+  turn++; stopTalk();
+  const s = synth(); if (s) { try { s.cancel(); } catch (e) { /* なにもしない */ } }
+}
 
 // さいしょの タッチで おとと こえを つかえるように する
 export function unlockAudio() {
-  ac();
+  ac(); voiceOut();
   const s = synth();
   if (s) { try { s.cancel(); s.resume(); pickVoice(); } catch (e) { /* なにもしない */ } }
 }

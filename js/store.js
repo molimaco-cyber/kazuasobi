@@ -8,13 +8,14 @@ export const AVATARS = ['#2f80ed', '#ff5d5d', '#2fbf71', '#ffb020', '#9b6bff'];
 export const MAX_PROFILES = 5;
 
 let memory = null; // localStorage が つかえない ときの かわり
+let mine = '';     // さいごに この まどが かいた なかみ
 
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return memory; }
 }
 function write(d) {
-  memory = d;
-  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* ほぞん できなくても あそべる */ }
+  memory = d; mine = JSON.stringify(d);
+  try { localStorage.setItem(KEY, mine); } catch (e) { /* ほぞん できなくても あそべる */ }
 }
 function newId() {
   return 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
@@ -27,7 +28,7 @@ function newProfile(i = 0) {
   };
 }
 function fresh() {
-  return { v: 1, current: null, sound: true, voice: true, channelsOff: [], bad: {}, profiles: [newProfile(0)] };
+  return { v: 1, current: null, sound: true, voice: true, voiceType: 'a', channelsOff: [], bad: {}, profiles: [newProfile(0)] };
 }
 
 export function shuffle(a) {
@@ -47,6 +48,7 @@ export const store = {
     if (!Array.isArray(d.channelsOff)) d.channelsOff = [];
     if (d.sound == null) d.sound = true;
     if (d.voice == null) d.voice = true;
+    if (!d.voiceType) d.voiceType = 'a';
     if (!d.bad || typeof d.bad !== 'object') d.bad = {};
     for (const p of d.profiles) {
       for (const k in DEFAULTS) if (p[k] == null) p[k] = DEFAULTS[k];
@@ -63,6 +65,15 @@ export const store = {
   },
 
   save() { write(this.d); },
+
+  // べつの まどが かきかえて いたら よみなおす(よみなおした ときは true)
+  sync() {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return false; }
+    if (!raw || raw === mine) return false;
+    this.load();
+    return true;
+  },
 
   cur() { return this.d.profiles.find((p) => p.id === this.d.current) || this.d.profiles[0]; },
 

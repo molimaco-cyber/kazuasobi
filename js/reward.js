@@ -1,13 +1,11 @@
 // ごほうびの どうが(きっぷ 1まいで 1ぽん。きめた じかんで とまる。つづきは つぎの きっぷで)
 import { store, dayKey } from './store.js';
-import { sfx, say, hush } from './audio.js';
+import { sfx, say, hush, note } from './audio.js';
 import { ICON, pieceSVG } from './trains.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const thumb = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-// しらべる ための メモ(この がめんの 中だけ。そとには おくらない)
-const note = (...a) => { const l = (window.__kz = window.__kz || []); l.push([new Date().toISOString().slice(11, 19), ...a]); if (l.length > 80) l.shift(); };
 
 // しらべる とき だけ: アドレスの うしろに ?nosandbox=1 を つけると、かこい(sandbox)を はずす
 const SANDBOX = /[?&]nosandbox=1/.test(location.search) ? '' : ' sandbox="allow-scripts allow-same-origin"';
@@ -96,7 +94,7 @@ export function createReward(root, hooks) {
     if (!options.length) { fail(); return; }
     elCards.innerHTML = options.map((o, i) => `<button type="button" class="rw-card" data-i="${i}"><span class="th"><img src="${thumb(o.v.id)}" alt="" draggable="false">${o.resume ? '<i class="rib">つづき</i>' : ''}<i class="playmark"></i></span><b>${esc(o.v.t)}</b></button>`).join('');
     view('pick');
-    say(options[0].resume ? 'つづきを みる？ それとも、ちがう どうがを みる？' : 'どっちを みる？ すきな ほうを タッチしてね');
+    if (options[0].resume) say('つづきを みる？ それとも、ちがう どうがを みる？'); else say('どっちを みる？', 0.1, 'すきな ほうを タッチしてね');
   }
   elCards.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.rw-card');

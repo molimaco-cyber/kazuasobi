@@ -160,7 +160,7 @@ export function createGame(root, hooks) {
     elChoices.innerHTML = opts.map((v) => `<button type="button" class="num${wrong.has(v) ? ' off' : ''}" data-v="${v}">${v}</button>`).join('');
     elChoices.classList.add('on');
     cap('ぜんぶで なんりょう？');
-    say(asked <= 2 && firstTry ? 'ぜんぶで なんりょう かな？ すうじを タッチしてね' : 'ぜんぶで なんりょう かな？');
+    say('ぜんぶで なんりょう かな？', ...(asked <= 2 && firstTry ? [0.15, 'すうじを タッチしてね'] : []));
     locked = false; armIdle();
   }
 
@@ -195,7 +195,7 @@ export function createGame(root, hooks) {
   }
   elAsk.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('.target') || locked || busy) return;
-    e.preventDefault(); say(ryou(n)); armIdle();
+    e.preventDefault(); say(`${ryou(n)}！`); armIdle();
   });
   $('#b-plus').addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -225,7 +225,7 @@ export function createGame(root, hooks) {
     if (built === n) return success(t);
     missed(); sfx.soft();
     cap('かぞえてみよう');
-    await Promise.all([say('あれれ？ かぞえてみよう'), wait(800)]); if (!alive(t)) return;
+    await Promise.all([say('あれ？ かぞえてみよう'), wait(800)]); if (!alive(t)) return;
     const cars = [...elTrain.querySelectorAll('.car')].reverse(); // せんとうから
     for (let i = 0; i < cars.length; i++) {
       light(cars[i], i + 1);
@@ -252,10 +252,10 @@ export function createGame(root, hooks) {
     store.save();
 
     sfx.ok(); hooks.stars();
-    let praise = pick(['せいかい！', 'ぴんぽーん！', 'やったね！', 'すごい！']);
-    if (p.name && firstTry && p.streak % 3 === 0) praise = `${p.name}、すごい！`;
+    let praise = pick(['せいかい！', 'だいせいかい！', 'やったね！', 'すごい！']);
+    if (p.name && firstTry && p.streak % 3 === 0) praise = { name: p.name, text: 'すごい！' };
     cap(`${n}りょう！`);
-    await Promise.all([say(mode === 'easy' ? praise : `${praise} ${ryou(n)}！`), wait(900)]); if (!alive(t)) return;
+    await Promise.all([say(0.3, praise, ...(mode === 'easy' ? [] : [0.05, `${ryou(n)}！`])), wait(900)]); if (!alive(t)) return;
 
     elChoices.classList.remove('on'); elBuild.classList.remove('on'); elAsk.classList.remove('on');
     cap('しゅっぱつ しんこう！');
@@ -279,7 +279,7 @@ export function createGame(root, hooks) {
       + '</div></div>';
     elOver.classList.add('on');
     overAt = Date.now();
-    say(`やったー！ きっぷを 1まい ゲット！${p.name ? ` ${p.name}、がんばったね！` : ''}`);
+    say(0.5, 'やったー！ きっぷ 1まい ゲット！', ...(p.name ? [0.15, { name: p.name, text: 'がんばったね！' }] : []));
   }
   elOver.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-a]');

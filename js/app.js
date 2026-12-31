@@ -1,6 +1,6 @@
 // はじまり・がめんの きりかえ
 import { store, AVATARS } from './store.js';
-import { sfx, say, unlockAudio, prefs, hush } from './audio.js';
+import { sfx, say, unlockAudio, prefs, hush, loadVoice, loadNames, takeNameKey } from './audio.js';
 import { createGame, setRoute, stars, confetti, bump } from './game.js';
 import { ICON, trainHTML, newLook, pieceSVG, TYPES } from './trains.js';
 import { initParent } from './parent.js';
@@ -19,6 +19,15 @@ for (const ev of ['contextmenu', 'dragstart', 'gesturestart']) addEventListener(
 
 store.load();
 prefs.sound = store.d.sound; prefs.voice = store.d.voice;
+
+// ---- こえを よんでおく(なまえを よぶ こえは、かぎの ついた リンクを 1かい ひらいた タブレットだけ) ----
+loadVoice(store.d.voiceType);
+const nameKey = takeNameKey();
+loadNames(nameKey).then((ok) => { if (nameKey) toast(ok ? 'なまえを 呼ぶ声が 入りました' : 'なまえの声を 読みこめませんでした。もういちど リンクを 開いてください'); });
+function toast(text) {
+  const t = document.createElement('p'); t.className = 'toast'; t.textContent = text;
+  $('#stage').appendChild(t); setTimeout(() => t.remove(), 7000);
+}
 
 const fx = $('#fx');
 $('#g-home').innerHTML = ICON.home;
@@ -92,7 +101,7 @@ function showHome(greet) {
   tv.innerHTML = `${st === 'limit' ? ICON.moon : ICON.tv}<span>${st === 'limit' ? 'また あした' : 'どうが'}</span>`;
   $('#h-train').innerHTML = trainHTML(newLook(TYPES[Math.floor(Math.random() * TYPES.length)]), 3);
   show('home');
-  if (greet) say(p.name ? `${p.name}、いっしょに あそぼう！` : 'いっしょに あそぼう！');
+  if (greet) say(0.35, { name: p.name, text: 'いっしょに あそぼう！' });
 }
 tap($('#h-who'), () => { if (store.d.profiles.length > 1) { sfx.click(); showWho(); } });
 tap($('#h-play'), () => { unlockAudio(); sfx.click(); goFull(); keepAwake(); show('game'); game.start(); });
@@ -137,6 +146,13 @@ initParent({ gear: $('#h-gear'), layer: $('#overlay'), onClose: () => showHome(f
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hush(); return; }
+  if (store.sync()) { // べつの まど(リンクで ひらいた ほう など)で せっていが かわっていたら、それに あわせる
+    prefs.sound = store.d.sound; prefs.voice = store.d.voice; loadVoice(store.d.voiceType); loadNames();
+    if (current === 'game') game.stop();
+    if (current === 'reward') reward.close();
+    if (current !== 'title' && !$('#overlay').classList.contains('on')) showHome(false);
+    return;
+  }
   if (current === 'game') keepAwake();
   if (current === 'home') showHome(false); // ひづけが かわったら「また あした」を もどす
 });

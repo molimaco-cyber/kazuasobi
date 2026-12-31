@@ -1,6 +1,6 @@
 // おやのページ(はぐるまを 3びょう ながおし → かけざん 1もん)
 import { store, AVATARS, MAX_PROFILES, dayKey } from './store.js';
-import { prefs } from './audio.js';
+import { prefs, say, hush, sfx, unlockAudio, VOICES, loadVoice, callName } from './audio.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVELS = [['easy', 'やさしい(数えるだけ)'], ['normal', 'ふつう(数えて、数字をえらぶ)'], ['hard', 'むずかしい(数字を見て、その数だけつなぐ)']];
@@ -20,6 +20,7 @@ export function initParent({ gear, layer, onClose, extra }) {
   }
 
   function close() {
+    hush();
     layer.classList.remove('on'); layer.innerHTML = ''; layer.dataset.view = '';
     prefs.sound = store.d.sound; prefs.voice = store.d.voice;
     onClose();
@@ -67,10 +68,13 @@ export function initParent({ gear, layer, onClose, extra }) {
   function sel(p, key, list) {
     return `<select data-id="${p.id}" data-key="${key}">${list.map(([v, label]) => `<option value="${v}"${String(p[key]) === String(v) ? ' selected' : ''}>${label}</option>`).join('')}</select>`;
   }
+  // なまえを 声で よべるか(よべない なまえは、がめんに 出るだけ)
+  const callNote = (p) => (!p.name ? '' : callName(p.name) ? `♪ 声では「${callName(p.name)}」と 呼びます` : 'この名前を呼ぶ声は、まだ ありません(画面には 出ます)');
   function child(p, i) {
     return `<section class="pc" data-id="${p.id}">`
       + `<h3><span class="dot" style="background:${AVATARS[p.avatar % AVATARS.length]}"></span>${esc(p.name) || `こども ${i + 1}`}</h3>`
       + `<label class="f"><span>よびかた</span><input type="text" data-id="${p.id}" data-key="name" maxlength="12" autocomplete="off" placeholder="れい: たろうくん" value="${esc(p.name)}"></label>`
+      + `<p class="note call">${esc(callNote(p))}</p>`
       + `<div class="f"><span>いろ</span><div class="colors">${AVATARS.map((c, k) => `<button type="button" class="col${k === p.avatar ? ' on' : ''}" style="background:${c}" data-act="color" data-id="${p.id}" data-v="${k}" aria-label="いろ ${k + 1}"></button>`).join('')}</div></div>`
       + `<label class="f"><span>むずかしさ</span>${sel(p, 'level', LEVELS)}</label>`
       + `<label class="f"><span>きっぷ1まいまで</span>${sel(p, 'perTicket', [3, 5, 10, 15, 20].map((v) => [v, `${v}もん`]))}</label>`
@@ -92,13 +96,27 @@ export function initParent({ gear, layer, onClose, extra }) {
       + (extra ? extra() : '')
       + '<section class="pc"><h3>音と声</h3>'
       + `<label class="chk"><input type="checkbox" data-key="sound"${d.sound ? ' checked' : ''}><span>音を 出す</span></label>`
-      + `<label class="chk"><input type="checkbox" data-key="voice"${d.voice ? ' checked' : ''}><span>声で 読みあげる</span></label></section>`
+      + `<label class="chk"><input type="checkbox" data-key="voice"${d.voice ? ' checked' : ''}><span>声で 読みあげる</span></label>`
+      + '<p class="vh">だれの声にする？(おすと、その声で しゃべります)</p>'
+      + `<div class="voices">${VOICES.map((v) => `<button type="button" class="vbtn${v.id === d.voiceType ? ' on' : ''}" data-act="voice" data-v="${v.id}">${v.name}<small>${v.sub}</small></button>`).join('')}</div></section>`
       + '<section class="pc"><h3>このアプリについて</h3>'
       + '<p class="note">きろくは、このタブレットの中だけに ほぞんされます。Chromeのデータを消すと、きろくも消えます。動画を見るには、インターネットが いります。</p>'
+      + '<p class="note">声は、AivisSpeech で作った 合成音声です(声のもと: morioki / みちのくあいり / 阿井田 茂)。</p>'
       + `<button type="button" class="pbtn danger" data-act="reset">${armed === 'reset' ? 'ほんとうに 消す(もういちど おす)' : 'ぜんぶ 消して はじめから'}</button></section>`
       + '</div></div>';
     layer.classList.add('on');
     layer.querySelector('.pbody').scrollTop = keep;
+  }
+
+  // 声を えらぶ(おした 声で しゃべってみる)
+  async function tryVoice(id) {
+    unlockAudio(); hush();
+    store.d.voiceType = id; store.save();
+    for (const x of layer.querySelectorAll('.vbtn')) x.classList.toggle('on', x.dataset.v === id);
+    if (!prefs.voice) { sfx.soft(); return; }
+    await loadVoice(id);
+    if (layer.dataset.view !== 'page' || store.d.voiceType !== id) return;
+    say({ name: store.cur().name, text: 'いっしょに あそぼう！' }, 0.25, 'でんしゃが きたよ。タッチして かぞえてね', 0.25, 'ぜんぶで ななりょう！');
   }
 
   // 2かい おして はじめて きえる
@@ -120,6 +138,7 @@ export function initParent({ gear, layer, onClose, extra }) {
     const act = b.dataset.act, p = byId(b.dataset.id);
     if (act === 'close') return close();
     if (act === 'add') { store.addProfile(); return page(); }
+    if (act === 'voice') return tryVoice(b.dataset.v);
     if (act === 'color' && p) { p.avatar = +b.dataset.v; store.save(); return page(); }
     if (act === 'tk' && p) { p.tickets = Math.max(0, Math.min(99, p.tickets + +b.dataset.v)); store.save(); return page(); }
     if (act === 'del' && p) return twice('del' + p.id, () => store.removeProfile(p.id));
@@ -147,6 +166,8 @@ export function initParent({ gear, layer, onClose, extra }) {
     if (key === 'name') { // かきかえずに、みだしの なまえだけ なおす(おした ボタンが きえないように)
       const h = el.closest('.pc').querySelector('h3');
       if (h && h.lastChild && h.lastChild.nodeType === 3) h.lastChild.textContent = p.name || 'こども';
+      const c = el.closest('.pc').querySelector('.call');
+      if (c) c.textContent = callNote(p);
     }
   });
 }

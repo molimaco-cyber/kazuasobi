@@ -1,6 +1,6 @@
 // オフラインでも ひらけるように する しくみ。いつも「あたらしい ほう(ネット)」を さきに とり、だめな ときだけ ひかえを つかう。
-const CACHE = 'kazuasobi-v2';
-const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/game.js', 'js/trains.js', 'js/audio.js', 'js/store.js', 'js/parent.js', 'js/reward.js', 'data/videos.json', 'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'kazuasobi-v3';
+const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/game.js', 'js/trains.js', 'js/audio.js', 'js/store.js', 'js/parent.js', 'js/reward.js', 'data/videos.json', 'voice/a.bin', 'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
