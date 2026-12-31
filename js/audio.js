@@ -99,7 +99,7 @@ export function say(text, { rate = 0.95, pitch = 1.15 } = {}) {
       u.lang = 'ja-JP'; if (voice) u.voice = voice;
       u.rate = rate; u.pitch = pitch; u.volume = 1;
       u.onend = fin; u.onerror = fin;
-      s.cancel();
+      if (s.speaking || s.pending) s.cancel();
       s.speak(u);
     } catch (e) { fin(); }
     setTimeout(fin, 1200 + text.length * 280);
