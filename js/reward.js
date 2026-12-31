@@ -126,7 +126,11 @@ export function createReward(root, hooks) {
     elFrame.innerHTML = `<iframe id="rw-yt" src="https://www.youtube.com/embed/${encodeURIComponent(cur.v.id)}?${q}" allow="autoplay; encrypted-media"${SANDBOX} referrerpolicy="strict-origin-when-cross-origin" title="どうが"></iframe>`;
     player = new window.YT.Player('rw-yt', {
       events: {
-        onReady: () => { try { player.playVideo(); } catch (e) { /* なにもしない */ } },
+        onReady: () => {
+          try { player.playVideo(); } catch (e) { /* なにもしない */ }
+          // じゅんびが できたら まくを あける(こうこくや さいせいボタンが みえるように)
+          setTimeout(() => { if (s === session) elCover.classList.remove('on'); }, 400);
+        },
         onStateChange: (e) => { note('state', e.data); if (s === session && e.data === 0) finish('ended'); },
         onError: (e) => { note('error', e.data); if (s === session) broken(e.data); },
       },

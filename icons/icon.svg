@@ -9,7 +9,7 @@
     <rect x="70" y="52" width="28" height="7" rx="2.500" fill="#566270"/>
     <circle cx="76.500" cy="60" r="5.600" fill="#3a4450"/><circle cx="91.500" cy="60" r="5.600" fill="#3a4450"/>
     <path d="M11 14H56C81 14 99 33 113 45c6 5 3 9-4 9H11a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z" fill="#fff" stroke="#9aa6b3" stroke-width="1"/>
-    <path d="M3 38H105l8 5H3z" fill="#1f5fd0"/>
+    <path d="M3 38H104.6l4.8 5H3z" fill="#1f5fd0"/>
     <path d="M61 19c12 2 21 8 28 15H69a7 7 0 0 1-7-7z" fill="#bfe6ff"/>
     <rect x="10" y="23" width="10.500" height="9.500" rx="2.800" fill="#bfe6ff"/>
     <rect x="25.500" y="23" width="10.500" height="9.500" rx="2.800" fill="#bfe6ff"/>

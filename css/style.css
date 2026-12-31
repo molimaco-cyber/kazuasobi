@@ -189,7 +189,7 @@ svg .lamp2 { fill:#c3ccd5; transition:fill .15s; }
 .rw-frame { position:absolute; left:0; top:50%; width:10rem; height:5.625rem; transform:translateY(-50%); }
 .rw-frame iframe { display:block; width:100%; height:100%; border:0; pointer-events:none; }
 .rw-frame.touch iframe { pointer-events:auto; }
-.rw-cover { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:#10202f; color:#fff; font-size:.4rem; }
+.rw-cover { position:absolute; inset:0; display:none; pointer-events:none; align-items:center; justify-content:center; background:#10202f; color:#fff; font-size:.4rem; }
 .rw-cover.on { display:flex; }
 .rw-note { position:absolute; left:.16rem; top:.14rem; display:none; padding:.04rem .2rem; border-radius:.2rem; background:rgba(0,0,0,.6); color:#fff; font-size:.2rem; font-weight:700; pointer-events:none; }
 .rw-frame.touch ~ .rw-note { display:block; }

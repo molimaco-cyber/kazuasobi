@@ -152,6 +152,8 @@ for (let c = 0; c < CHANNELS.length; c++) {
 }
 
 console.log(report.join('\n'));
+const oldCount = (old.videos || []).length;
+if (oldCount && videos.length < oldCount * 0.7) { console.log(`きゅうに へった(${oldCount}本 → ${videos.length}本)ので、かきかえない`); process.exit(0); }
 if (videos.length < 20) { console.log(`すくなすぎる(${videos.length}本)ので、かきかえない`); process.exit(old.videos && old.videos.length ? 0 : 1); }
 const body = { updated: new Date().toISOString().slice(0, 10), channels: CHANNELS.map(([id, name]) => ({ id, name })), videos };
 const text = JSON.stringify(body).replace(/\},\{"id"/g, '},\n{"id"') + '\n';

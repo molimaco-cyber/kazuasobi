@@ -141,4 +141,7 @@ document.addEventListener('visibilitychange', () => {
   if (current === 'home') showHome(false); // ひづけが かわったら「また あした」を もどす
 });
 
+// オフラインでも ひらけるように する(ホームがめんに おいた ときの ため)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
 show('title');
