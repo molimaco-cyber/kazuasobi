@@ -1,5 +1,5 @@
 // オフラインでも ひらけるように する しくみ。いつも「あたらしい ほう(ネット)」を さきに とり、だめな ときだけ ひかえを つかう。
-const CACHE = 'kazuasobi-v1';
+const CACHE = 'kazuasobi-v2';
 const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/game.js', 'js/trains.js', 'js/audio.js', 'js/store.js', 'js/parent.js', 'js/reward.js', 'data/videos.json', 'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // YouTube などは そのまま とおす
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => { // まいかい サーバーに「かわった？」と きく(なおした ものが すぐ とどく)
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
