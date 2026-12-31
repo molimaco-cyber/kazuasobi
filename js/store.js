@@ -27,7 +27,7 @@ function newProfile(i = 0) {
   };
 }
 function fresh() {
-  return { v: 1, current: null, sound: true, voice: true, channelsOff: [], profiles: [newProfile(0)] };
+  return { v: 1, current: null, sound: true, voice: true, channelsOff: [], bad: {}, profiles: [newProfile(0)] };
 }
 
 export function shuffle(a) {
@@ -47,6 +47,7 @@ export const store = {
     if (!Array.isArray(d.channelsOff)) d.channelsOff = [];
     if (d.sound == null) d.sound = true;
     if (d.voice == null) d.voice = true;
+    if (!d.bad || typeof d.bad !== 'object') d.bad = {};
     for (const p of d.profiles) {
       for (const k in DEFAULTS) if (p[k] == null) p[k] = DEFAULTS[k];
       for (const k of ['days', 'miss', 'tries', 'seen']) if (!p[k] || typeof p[k] !== 'object') p[k] = {};
@@ -95,7 +96,11 @@ export const store = {
     for (const p of this.d.profiles) {
       const keys = Object.keys(p.days).sort();
       for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete p.days[k];
+      for (const id of Object.keys(p.seen)) if (Date.now() - p.seen[id] > 60 * 864e5) delete p.seen[id];
     }
+    // 「ながせなかった どうが」の しるしは 30にちで けす(また ためす)
+    const old = dayKey(new Date(Date.now() - 30 * 864e5));
+    for (const id of Object.keys(this.d.bad)) if (this.d.bad[id] < old) delete this.d.bad[id];
   },
 
   resetAll() { this.d = fresh(); this.d.current = this.d.profiles[0].id; this.save(); },

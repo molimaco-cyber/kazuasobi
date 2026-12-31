@@ -129,7 +129,13 @@ export function initParent({ gear, layer, onClose, extra }) {
 
   layer.addEventListener('change', (e) => {
     const el = e.target, key = el.dataset.key;
-    if (!key) return;
+    if (!key && !el.dataset.ch) return;
+    if (el.dataset.ch) { // どうがの チャンネルを だす・ださない
+      const set = new Set(store.d.channelsOff);
+      if (el.checked) set.delete(el.dataset.ch); else set.add(el.dataset.ch);
+      store.d.channelsOff = [...set]; store.save();
+      return;
+    }
     if (key === 'sound' || key === 'voice') { store.d[key] = el.checked; prefs[key] = el.checked; store.save(); return; }
     const p = byId(el.dataset.id);
     if (!p) return;

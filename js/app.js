@@ -4,6 +4,7 @@ import { sfx, say, unlockAudio, prefs, hush } from './audio.js';
 import { createGame, setRoute, stars, confetti, bump } from './game.js';
 import { ICON, trainHTML, newLook, pieceSVG, TYPES } from './trains.js';
 import { initParent } from './parent.js';
+import { createReward, loadCatalog, getCatalog } from './reward.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,7 +23,9 @@ prefs.sound = store.d.sound; prefs.voice = store.d.voice;
 const fx = $('#fx');
 $('#g-home').innerHTML = ICON.home;
 $('#h-gear').innerHTML = ICON.gear;
-const SCREENS = ['title', 'who', 'home', 'game'];
+$('#rw-home').innerHTML = ICON.home;
+$('#rw-soon .mini').innerHTML = pieceSVG();
+const SCREENS = ['title', 'who', 'home', 'game', 'reward'];
 let current = 'title';
 function show(name) {
   current = name;
@@ -100,23 +103,37 @@ tap($('#h-tv'), () => {
   startReward();
 });
 
-// ---- ごほうびの どうが(つぎの だんかいで つくる) ----
-const rewardReady = false;
-function startReward() {
-  sfx.soft(); bump($('#h-tv'));
-  say('どうがは、いま じゅんびちゅう だよ。もうすこし まっててね');
-}
+// ---- ごほうびの どうが ----
+const reward = createReward($('#s-reward'), {
+  exit: (where) => {
+    reward.close();
+    if (where === 'play') { show('game'); game.start(); } else showHome(false);
+  },
+});
+function startReward() { sfx.click(); hush(); keepAwake(); show('reward'); reward.open(); }
+loadCatalog().catch(() => {}); // さきに よんでおく(つながらなくても あそべる)
 
 // ---- ゲーム ----
 const game = createGame($('#s-game'), {
   stars: () => stars(fx),
   confetti: () => confetti(fx),
-  canWatch: (p) => rewardReady && tvState(p) === 'ok',
+  canWatch: (p) => tvState(p) === 'ok',
   exit: (where) => { showHome(false); if (where === 'reward') startReward(); },
 });
 
 // ---- おやのページ ----
-initParent({ gear: $('#h-gear'), layer: $('#overlay'), onClose: () => showHome(false) });
+// おやのページに だす「どうがの チャンネル」
+function channelSection() {
+  const c = getCatalog();
+  if (!c) return '<section class="pc"><h3>動画のチャンネル</h3><p class="note">よみこめませんでした(インターネットが いります)。</p></section>';
+  const off = new Set(store.d.channelsOff), count = {};
+  for (const v of c.videos) count[v.c] = (count[v.c] || 0) + 1;
+  return '<section class="pc"><h3>動画のチャンネル</h3>'
+    + `<p class="note">チェックを 外すと、そのチャンネルの動画は 出ません。入っているのは、乗り物の動画だけ(2分より短い動画は なし)。一覧の更新: ${esc(c.updated)}</p>`
+    + c.channels.map((ch, i) => `<label class="chk"><input type="checkbox" data-ch="${esc(ch.id)}"${off.has(ch.id) ? '' : ' checked'}><span>${esc(ch.name)}(${count[i] || 0}本)</span></label>`).join('')
+    + '</section>';
+}
+initParent({ gear: $('#h-gear'), layer: $('#overlay'), onClose: () => showHome(false), extra: channelSection });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hush(); return; }
